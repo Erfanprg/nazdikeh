@@ -1,0 +1,226 @@
+// Nazdike Product Aggregation System
+// Database Schema - MySQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// 1. BRANDS
+// ============================================
+model Brand {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(100)
+  slug      String    @unique @db.VarChar(100)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  products  Product[]
+
+  @@index([isActive])
+  @@map("brands")
+}
+
+// ============================================
+// 2. SITES
+// ============================================
+model Site {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(100)
+  baseUrl   String    @map("base_url") @db.VarChar(500)
+  isActive  Boolean   @default(true) @map("is_active")
+  isPrimary Boolean   @default(false) @map("is_primary")
+  logoUrl   String?   @map("logo_url") @db.VarChar(500)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  listings            ProductListing[]
+  siteAttributeMaps   SiteAttributeMap[]
+  priceHistories      PriceHistory[]
+
+  @@index([isActive])
+  @@index([isPrimary])
+  @@map("sites")
+}
+
+// ============================================
+// 3. PRODUCTS
+// ============================================
+model Product {
+  id          Int       @id @default(autoincrement())
+  brandId     Int       @map("brand_id")
+  model       String    @db.VarChar(255)
+  partNumber  String?   @unique @map("part_number") @db.VarChar(100)
+  slug        String    @unique @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  brand       Brand               @relation(fields: [brandId], references: [id])
+  attributes  ProductAttribute[]
+  listings    ProductListing[]
+  priceHistories PriceHistory[]
+
+  @@index([brandId, model])
+  @@index([partNumber])
+  @@index([slug])
+  @@map("products")
+}
+
+// ============================================
+// 4. ATTRIBUTE DEFINITIONS
+// ============================================
+model AttributeDefinition {
+  id                  Int       @id @default(autoincrement())
+  name                String    @unique @db.VarChar(100)
+  dataType            String    @map("data_type") @db.VarChar(20) // string, number, boolean
+  isIdentityRelevant  Boolean   @default(false) @map("is_identity_relevant")
+  isFilterable        Boolean   @default(true) @map("is_filterable")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  productAttributes   ProductAttribute[]
+  siteAttributeMaps   SiteAttributeMap[]
+
+  @@index([isFilterable])
+  @@map("attribute_definitions")
+}
+
+// ============================================
+// 5. PRODUCT ATTRIBUTES
+// ============================================
+model ProductAttribute {
+  id            Int       @id @default(autoincrement())
+  productId     Int       @map("product_id")
+  attributeId   Int       @map("attribute_id")
+  valueString   String?   @map("value_string") @db.Text
+  valueNumber   Decimal?  @map("value_number") @db.Decimal(15, 4)
+  valueBoolean  Boolean?  @map("value_boolean")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  product       Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attribute     AttributeDefinition  @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, attributeId])
+  @@index([attributeId])
+  @@map("product_attributes")
+}
+
+// ============================================
+// 6. SITE ATTRIBUTE MAP
+// ============================================
+model SiteAttributeMap {
+  id          Int       @id @default(autoincrement())
+  siteId      Int       @map("site_id")
+  attributeId Int       @map("attribute_id")
+  isRequired  Boolean   @default(false) @map("is_required")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  site        Site                @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  attribute   AttributeDefinition @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, attributeId])
+  @@index([isActive])
+  @@map("site_attribute_map")
+}
+
+// ============================================
+// 7. COLORS
+// ============================================
+model Color {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(100)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  listings       ProductListing[]
+  priceHistories PriceHistory[]
+
+  @@map("colors")
+}
+
+// ============================================
+// 8. WARRANTIES
+// ============================================
+model Warranty {
+  id             Int       @id @default(autoincrement())
+  name           String    @unique @db.VarChar(200)
+  durationMonths Int?      @map("duration_months")
+  type           String?   @db.VarChar(50) // company, seller, international
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  listings       ProductListing[]
+  priceHistories PriceHistory[]
+
+  @@index([durationMonths])
+  @@map("warranties")
+}
+
+// ============================================
+// 9. PRODUCT LISTINGS
+// ============================================
+model ProductListing {
+  id             Int       @id @default(autoincrement())
+  siteId         Int       @map("site_id")
+  productId      Int       @map("product_id")
+  siteProductId  String    @map("site_product_id") @db.VarChar(255)
+  siteUrl        String    @map("site_url") @db.VarChar(1000)
+  price          Decimal   @db.Decimal(15, 2)
+  inStock        Boolean   @map("in_stock")
+  stockCount     Int?      @map("stock_count")
+  colorId        Int?      @map("color_id")
+  warrantyId     Int?      @map("warranty_id")
+  lastCrawledAt  DateTime  @default(now()) @map("last_crawled_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  site       Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color      Color?   @relation(fields: [colorId], references: [id], onDelete: SetNull)
+  warranty   Warranty? @relation(fields: [warrantyId], references: [id], onDelete: SetNull)
+
+  priceHistories PriceHistory[]
+
+  @@unique([siteId, siteProductId])
+  @@index([productId, siteId])
+  @@index([price])
+  @@index([inStock])
+  @@index([lastCrawledAt])
+  @@map("product_listings")
+}
+
+// ============================================
+// 10. PRICE HISTORY (7-day retention)
+// ============================================
+model PriceHistory {
+  id         BigInt    @id @default(autoincrement())
+  listingId  Int       @map("listing_id")
+  siteId     Int       @map("site_id")
+  productId  Int       @map("product_id")
+  price      Decimal   @db.Decimal(15, 2)
+  inStock    Boolean   @map("in_stock")
+  stockCount Int?      @map("stock_count")
+  colorId    Int?      @map("color_id")
+  warrantyId Int?      @map("warranty_id")
+  crawledAt  DateTime  @map("crawled_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  listing  ProductListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  site     Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  product  Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color    Color?         @relation(fields: [colorId], references: [id], onDelete: SetNull)
+  warranty Warranty?      @relation(fields: [warrantyId], references: [id], onDelete: SetNull)
+
+  @@index([listingId, crawledAt])
+  @@index([productId, crawledAt])
+  @@index([siteId, crawledAt])
+  @@index([createdAt])
+  @@map("price_history")
+}

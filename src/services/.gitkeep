@@ -1,0 +1,6 @@
+# Services directory
+Business logic layer - will contain:
+- normalizer.ts
+- matcher.ts
+- attribute.ts
+- listing.ts
